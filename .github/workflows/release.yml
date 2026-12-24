@@ -81,8 +81,14 @@ jobs:
         run: |
           brew install flareita/tap/pqp 2>&1 | tee install.log
           grep -q Pouring install.log
-      - run: brew test flareita/tap/pqp
       - run: pqp --version
+      # Only brew test wants a compiler, for its own libraries.
+      - name: Put the tools back
+        if: runner.os == 'macOS'
+        run: |
+          sudo mv /private/var/hidden/Xcode*.app /Applications/
+          sudo mv /private/var/hidden/CommandLineTools /Library/Developer/
+      - run: brew test flareita/tap/pqp
 
   publish:
     needs: test
