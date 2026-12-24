@@ -4,7 +4,17 @@ class Pqp < Formula
   homepage "https://github.com/flareita/pqp"
   license any_of: ["MIT", "Apache-2.0"]
 
+  bottle do
+    root_url "https://github.com/flareita/homebrew-tap/releases/download/pqp-0.8.2"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "3813807cf60c5d6406699f7a4e2fe3baa2f7dcb2013d6795ab8df907492b07d0"
+    sha256 cellar: :any_skip_relocation, sequoia:       "895801415d3b2021ee62947965eb06287a54b333215edb961f65d8d6c3b5f4ac"
+    sha256 cellar: :any_skip_relocation, arm64_linux:   "91ce32309d67befa702586714078a8c41f5f941ae48194000dbf62e251042b80"
+    sha256 cellar: :any_skip_relocation, x86_64_linux:  "8fbb0a1ef6cbed5f5d3778aefb7d4cecf7accee0ab2d39c5c78a5499a07fe308"
+  end
+
   on_macos do
+    depends_on macos: :sequoia
+
     on_arm do
       url "https://github.com/flareita/pqp/releases/download/v0.8.2/pqp-0.8.2-macos-arm64"
       sha256 "e988e63a2dd93d1df113a7bce384267df9c15a1a50a5758c1cab67041a93572c"
