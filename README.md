@@ -14,20 +14,22 @@ That is all you need. How to use it is in the
 
 ## What it installs
 
-The formula takes the program of the GitHub release for your computer,
-Apple silicon, Intel or ARM, and checks its SHA-256. Nothing is compiled.
-The macOS programs are not notarized by Apple.
+The program of the GitHub release for your computer, Apple silicon, Intel or
+ARM, packed as a Homebrew bottle. Nothing is compiled and Homebrew checks its
+SHA-256. It needs macOS 15 or newer. The macOS programs are not notarized by
+Apple.
 
 ## A new version
 
 Nothing to do. When a release of pqp is published on GitHub, a workflow of
-[pqp](https://github.com/flareita/pqp) runs `update.sh` here and pushes the
-new version and its checksums. Then the formula is installed and tested on
-macOS and Linux.
+[pqp](https://github.com/flareita/pqp) starts the one of this repository. It
+makes the bottles, installs them on macOS without the Apple developer tools
+and on Linux. The formula changes only when every test passes.
 
 To do it by hand:
 
 ```console
-./update.sh           # the latest release, or ./update.sh 0.8.3
-git diff              # version and checksums
+gh workflow run release.yml -f version=0.8.3
 ```
+
+`./update.sh` alone makes the formula and the bottles in this folder.

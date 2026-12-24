@@ -1,0 +1,111 @@
+# Publishes a version of pqp in this tap. It starts when the workflow of pqp
+# pushes a branch named pqp-<version>, or by hand.
+#
+# The bottles are made first and installed on real machines. The formula
+# reaches main only when every one of them passes.
+name: Release
+
+on:
+  push:
+    branches: ["pqp-*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.8.3
+        required: true
+
+permissions: {}
+
+concurrency: release
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  bottles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: ./update.sh "${VERSION#pqp-}"
+      - name: Upload the bottles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="pqp-${VERSION#pqp-}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Bottles already published never change, somebody may use them.
+            mkdir published
+            gh release download "$tag" --dir published
+            diff -r published bottles
+          else
+            gh release create "$tag" bottles/* --target main --title "$tag" \
+              --notes "Bottles of pqp ${tag#pqp-} for Homebrew."
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: formula
+          path: Formula/pqp.rb
+
+  test:
+    needs: bottles
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_ANALYTICS: 1
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      # It also links this repository as the tap flareita/tap.
+      - uses: Homebrew/actions/setup-homebrew@main
+      - uses: actions/download-artifact@v8
+        with:
+          name: formula
+          path: new
+      - run: cp new/pqp.rb "$(brew --repository flareita/tap)/Formula/pqp.rb"
+      - name: Hide Xcode and the Command Line Tools
+        if: runner.os == 'macOS'
+        run: |
+          sudo mkdir -p /private/var/hidden
+          sudo mv /Applications/Xcode*.app /Library/Developer/CommandLineTools /private/var/hidden/
+          if xcrun --find clang; then echo "the tools are still there"; exit 1; fi
+      - name: Install
+        run: |
+          brew install flareita/tap/pqp 2>&1 | tee install.log
+          grep -q Pouring install.log
+      - run: brew test flareita/tap/pqp
+      - run: pqp --version
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/download-artifact@v8
+        with:
+          name: formula
+          path: Formula
+      - run: |
+          version=${VERSION#pqp-}
+          if ! git diff --quiet; then
+            git config user.name flare
+            git config user.email 25524205+flareita@users.noreply.github.com
+            git commit -m "pqp $version" -- Formula/pqp.rb
+            git push origin HEAD:main
+          fi
+          if git ls-remote --exit-code --heads origin "pqp-$version" >/dev/null; then
+            git push origin --delete "refs/heads/pqp-$version"
+          fi
